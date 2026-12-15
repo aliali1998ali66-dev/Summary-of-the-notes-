@@ -1,0 +1,1266 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ملزمتي | مصمم الملازم والتلخيص والترجمة الثنائية</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=Inter:wght@400;500;600;700&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --accent-border: #bfdbfe;
+    }
+    body {
+      font-family: 'Cairo', 'Inter', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .ltr-text {
+      font-family: 'Inter', 'Cairo', sans-serif;
+      direction: ltr;
+      text-align: left;
+    }
+    .rtl-text {
+      font-family: 'Cairo', sans-serif;
+      direction: rtl;
+      text-align: right;
+    }
+    .blur-answer {
+      filter: blur(6px);
+      user-select: none;
+      cursor: pointer;
+      transition: filter 0.2s ease;
+    }
+    .blur-answer.revealed {
+      filter: blur(0);
+      user-select: text;
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* Print Styles for A4 Handout */
+    @media print {
+      @page {
+        size: A4;
+        margin: 12mm;
+      }
+      body {
+        background: #ffffff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      #preview-wrapper {
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        box-shadow: none !important;
+        border: none !important;
+        overflow: visible !important;
+      }
+      #handout-sheet {
+        box-shadow: none !important;
+        border: none !important;
+        padding: 0 !important;
+      }
+      .handout-card {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+      .blur-answer {
+        filter: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Notification -->
+  <div id="toast-container" class="fixed bottom-4 left-4 z-50 flex flex-col gap-2 no-print pointer-events-none"></div>
+
+  <!-- Top Navigation Bar -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 no-print">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-sm">
+          <i data-lucide="book-open-check" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight">ملزمتي الذكية</h1>
+          <p class="text-xs text-slate-500 hidden sm:block">منصة الطالب الجامعي لتصميم الملازم، تلخيص المحاضرات، والترجمة الثنائية</p>
+        </div>
+      </div>
+
+      <!-- Quick Actions -->
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <select id="preset-select" class="text-xs sm:text-sm bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-lg px-2.5 py-2 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500">
+          <option value="">نماذج ملازم جامعية جاهزة...</option>
+          <option value="medicine">الطب والتشريح: الجهاز العصبي (ثنائي)</option>
+          <option value="cs">علوم الحاسوب: الخوارزميات و Big-O (ثنائي)</option>
+          <option value="engineering">الهندسة: الديناميكا الحرارية (ثنائي)</option>
+          <option value="blank">ملزمة جامعية فارغة</option>
+        </select>
+
+        <button id="btn-recall-mode" type="button" class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 transition">
+          <i data-lucide="eye-off" class="w-4 h-4"></i>
+          <span class="hidden md:inline">وضع التسميع</span>
+        </button>
+
+        <button id="btn-export-md" type="button" class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span class="hidden md:inline">تصدير نص</span>
+        </button>
+
+        <button id="btn-print" type="button" class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold px-3.5 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 shadow-sm transition">
+          <i data-lucide="printer" class="w-4 h-4"></i>
+          <span>طباعة / PDF</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Mobile View Switcher -->
+  <div class="lg:hidden bg-white border-b border-slate-200 px-3 py-2 flex gap-2 no-print">
+    <button id="tab-mobile-editor" type="button" class="flex-1 py-2 text-sm font-bold rounded-lg bg-blue-600 text-white transition">المحرر والتلخيص</button>
+    <button id="tab-mobile-preview" type="button" class="flex-1 py-2 text-sm font-bold rounded-lg bg-slate-100 text-slate-700 transition">معاينة الملزمة</button>
+  </div>
+
+  <!-- Main Two-Column Studio -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+    <!-- Left Panel: Controls, Summarizer & Section Builder -->
+    <section id="editor-panel" class="lg:col-span-5 flex flex-col gap-4 no-print">
+
+      <!-- Exam Readiness Bar -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+          <div class="flex items-center gap-2">
+            <i data-lucide="award" class="w-5 h-5 text-emerald-600"></i>
+            <span class="text-sm font-bold text-slate-800">مؤشر الجاهزية للدرجة الكاملة</span>
+          </div>
+          <span id="readiness-percent" class="text-sm font-extrabold text-emerald-600">0%</span>
+        </div>
+        <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+          <div id="readiness-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+        <p id="readiness-hint" class="text-xs text-slate-500 mt-2">اضغط على علامة الإتقان (✓) في كل فقرة بالملزمة عند حفظها.</p>
+      </div>
+
+      <!-- Tool Tabs -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="grid grid-cols-3 border-b border-slate-200 bg-slate-50 text-xs sm:text-sm font-bold">
+          <button type="button" data-tab="summarizer" class="studio-tab py-3 px-2 flex items-center justify-center gap-1.5 border-b-2 border-blue-600 text-blue-600 bg-white">
+            <i data-lucide="sparkles" class="w-4 h-4"></i>
+            <span>تلخيص وترجمة</span>
+          </button>
+          <button type="button" data-tab="builder" class="studio-tab py-3 px-2 flex items-center justify-center gap-1.5 border-b-2 border-transparent text-slate-600 hover:text-slate-900">
+            <i data-lucide="layers" class="w-4 h-4"></i>
+            <span>إضافة فقرة</span>
+          </button>
+          <button type="button" data-tab="design" class="studio-tab py-3 px-2 flex items-center justify-center gap-1.5 border-b-2 border-transparent text-slate-600 hover:text-slate-900">
+            <i data-lucide="palette" class="w-4 h-4"></i>
+            <span>تصميم الملزمة</span>
+          </button>
+        </div>
+
+        <!-- TAB 1: Smart Summarizer & Bilingual Translator -->
+        <div id="panel-summarizer" class="tab-panel p-4 space-y-3.5">
+          <div>
+            <label for="raw-input" class="block text-xs font-bold text-slate-700 mb-1.5">الصق نص المحاضرة أو الكتاب (عربي أو إنجليزي):</label>
+            <textarea id="raw-input" rows="5" placeholder="مثال: تُعرف الميتوكوندريا بأنها بيوت الطاقة في الخلية لأنها المسؤولة عن إنتاج جزيئات ATP..." class="w-full rounded-xl border border-slate-200 p-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-slate-50 focus:bg-white transition"></textarea>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label for="summary-level" class="block text-xs font-bold text-slate-700 mb-1">مستوى الاختصار:</label>
+              <select id="summary-level" class="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="ultra">زبدة الامتحان (مكثف جداً)</option>
+                <option value="balanced" selected>ملخص متوازن (نقاط ذهبية)</option>
+                <option value="qa">تحويل إلى سؤال وجواب</option>
+              </select>
+            </div>
+            <div>
+              <label for="translate-dir" class="block text-xs font-bold text-slate-700 mb-1">اتجاه الترجمة الثنائية:</label>
+              <select id="translate-dir" class="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="auto">تلقائي (عربي ↔ إنجليزي)</option>
+                <option value="en-ar">إنجليزي → عربي</option>
+                <option value="ar-en">عربي → إنجليزي</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <button id="btn-smart-summarize" type="button" class="flex-1 inline-flex items-center justify-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs sm:text-sm py-2.5 px-3 rounded-xl shadow-sm transition">
+              <i data-lucide="wand-2" class="w-4 h-4"></i>
+              <span>لخّص وأضف للملزمة</span>
+            </button>
+            <button id="btn-translate-only" type="button" class="inline-flex items-center justify-center gap-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold text-xs sm:text-sm py-2.5 px-3 rounded-xl transition">
+              <i data-lucide="languages" class="w-4 h-4"></i>
+              <span>ترجمة فورية</span>
+            </button>
+          </div>
+
+          <div id="translation-preview-box" class="hidden rounded-xl border border-indigo-100 bg-indigo-50/60 p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-indigo-800">نتيجة الترجمة والاختصار المعاينة:</span>
+              <button id="btn-insert-translated" type="button" class="text-xs font-bold bg-indigo-600 text-white px-2.5 py-1 rounded-lg hover:bg-indigo-700 transition">إدراج في الملزمة</button>
+            </div>
+            <p id="translation-output-text" class="text-xs text-slate-700 leading-relaxed"></p>
+          </div>
+        </div>
+
+        <!-- TAB 2: Manual Structured Section Builder -->
+        <div id="panel-builder" class="tab-panel hidden p-4 space-y-3">
+          <div>
+            <label for="sec-type" class="block text-xs font-bold text-slate-700 mb-1">نوع الفقرة:</label>
+            <select id="sec-type" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs sm:text-sm font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="definition">📌 تعريف / مفهوم أساسي (Definition)</option>
+              <option value="summary">⚡ زبدة الموضوع / ملخص نقطي (Key Points)</option>
+              <option value="qa">❓ سؤال وجواب امتحاني (Exam Q&amp;A)</option>
+              <option value="formula">📐 قانون / قاعدة (Formula / Rule)</option>
+              <option value="tip">💡 ملاحظة ذهبية / فخ امتحاني (Exam Tip)</option>
+              <option value="comparison">🔄 مقارنة سريعة (Comparison)</option>
+            </select>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label for="sec-title-ar" class="block text-xs font-bold text-slate-700 mb-1">العنوان بالعربي:</label>
+              <input id="sec-title-ar" type="text" placeholder="مثال: قانون نيوتن الثاني" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+            <div>
+              <label for="sec-title-en" class="block text-xs font-bold text-slate-700 mb-1">العنوان بالإنجليزي (اختياري):</label>
+              <input id="sec-title-en" type="text" placeholder="e.g. Newton's Second Law" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs sm:text-sm ltr-text focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+          </div>
+
+          <div>
+            <label for="sec-body-ar" class="block text-xs font-bold text-slate-700 mb-1">المحتوى بالعربي (افصل النقاط بسطر جديد):</label>
+            <textarea id="sec-body-ar" rows="3" placeholder="اكتب الملخص أو الجواب بالعربي..." class="w-full rounded-lg border border-slate-200 p-2.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+          </div>
+
+          <div>
+            <label for="sec-body-en" class="block text-xs font-bold text-slate-700 mb-1">المحتوى بالإنجليزي (اختياري للترجمة الثنائية):</label>
+            <textarea id="sec-body-en" rows="3" placeholder="Write the English translation or key points..." class="w-full rounded-lg border border-slate-200 p-2.5 text-xs sm:text-sm ltr-text focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+          </div>
+
+          <button id="btn-add-section" type="button" class="w-full inline-flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm py-2.5 px-4 rounded-xl shadow-sm transition">
+            <i data-lucide="plus-circle" class="w-4 h-4"></i>
+            <span>إضافة الفقرة إلى الملزمة</span>
+          </button>
+        </div>
+
+        <!-- TAB 3: Handout Design & Metadata (University Full Customization) -->
+        <div id="panel-design" class="tab-panel hidden p-4 space-y-3.5 max-h-[540px] overflow-y-auto">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label for="meta-university" class="block text-xs font-bold text-slate-700 mb-1">الجامعة / الكلية والقسم:</label>
+              <input id="meta-university" type="text" placeholder="مثال: كلية الهندسة - قسم الحاسوب" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+            <div>
+              <label for="meta-grade" class="block text-xs font-bold text-slate-700 mb-1">المرحلة / الكورس:</label>
+              <input id="meta-grade" type="text" placeholder="مثال: المرحلة الثانية - الكورس الأول" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label for="meta-subject" class="block text-xs font-bold text-slate-700 mb-1">اسم المادة:</label>
+              <input id="meta-subject" type="text" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+            <div>
+              <label for="meta-lecture" class="block text-xs font-bold text-slate-700 mb-1">رقم المحاضرة (Lecture):</label>
+              <input id="meta-lecture" type="text" placeholder="مثال: Lec 04" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+          </div>
+
+          <div>
+            <label for="meta-title" class="block text-xs font-bold text-slate-700 mb-1">عنوان الملزمة الرئيسي:</label>
+            <input id="meta-title" type="text" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label for="meta-author" class="block text-xs font-bold text-slate-700 mb-1">إعداد الطالب / أستاذ المادة:</label>
+              <input id="meta-author" type="text" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+            <div>
+              <label for="meta-footer" class="block text-xs font-bold text-slate-700 mb-1">تذييل الصفحة / اسم القناة:</label>
+              <input id="meta-footer" type="text" placeholder="مثال: ملخصات الدفعة — بالتوفيق" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+          </div>
+
+          <!-- Custom Colors Picker Section -->
+          <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-2.5">
+            <span class="block text-xs font-extrabold text-slate-800">تخصيص الألوان بحرية:</span>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <label class="flex flex-col items-center gap-1 bg-white p-2 rounded-lg border border-slate-200 cursor-pointer">
+                <span class="text-[11px] font-bold text-slate-600">اللون الرئيسي</span>
+                <input id="color-primary" type="color" value="#1d4ed8" class="w-8 h-7 rounded cursor-pointer border-0 bg-transparent" />
+              </label>
+              <label class="flex flex-col items-center gap-1 bg-white p-2 rounded-lg border border-slate-200 cursor-pointer">
+                <span class="text-[11px] font-bold text-slate-600">لون التدرج</span>
+                <input id="color-secondary" type="color" value="#3b82f6" class="w-8 h-7 rounded cursor-pointer border-0 bg-transparent" />
+              </label>
+              <label class="flex flex-col items-center gap-1 bg-white p-2 rounded-lg border border-slate-200 cursor-pointer">
+                <span class="text-[11px] font-bold text-slate-600">خلفية الورقة</span>
+                <input id="color-paper" type="color" value="#ffffff" class="w-8 h-7 rounded cursor-pointer border-0 bg-transparent" />
+              </label>
+              <label class="flex flex-col items-center gap-1 bg-white p-2 rounded-lg border border-slate-200 cursor-pointer">
+                <span class="text-[11px] font-bold text-slate-600">لون النص</span>
+                <input id="color-text" type="color" value="#0f172a" class="w-8 h-7 rounded cursor-pointer border-0 bg-transparent" />
+              </label>
+            </div>
+            <div class="flex items-center justify-between pt-1">
+              <span class="text-[11px] text-slate-500 font-semibold">أو اختر ثيم جاهز:</span>
+              <div class="flex items-center gap-2">
+                <button type="button" data-theme="blue" class="theme-swatch w-6 h-6 rounded-full bg-blue-600 ring-2 ring-offset-1 ring-blue-600" aria-label="أزرق"></button>
+                <button type="button" data-theme="emerald" class="theme-swatch w-6 h-6 rounded-full bg-emerald-600" aria-label="أخضر"></button>
+                <button type="button" data-theme="violet" class="theme-swatch w-6 h-6 rounded-full bg-violet-600" aria-label="بنفسجي"></button>
+                <button type="button" data-theme="rose" class="theme-swatch w-6 h-6 rounded-full bg-rose-600" aria-label="عنابي"></button>
+                <button type="button" data-theme="slate" class="theme-swatch w-6 h-6 rounded-full bg-slate-800" aria-label="داكن"></button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Typography & Layout Controls -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label for="design-font" class="block text-xs font-bold text-slate-700 mb-1">نوع الخط العربي:</label>
+              <select id="design-font" class="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="Cairo">Cairo (عصري واضح)</option>
+                <option value="Tajawal">Tajawal (أنيق ومرتب)</option>
+                <option value="IBM Plex Sans Arabic">IBM Plex (أكاديمي)</option>
+                <option value="Amiri">Amiri (كلاسيكي للبحوث)</option>
+              </select>
+            </div>
+            <div>
+              <label for="design-font-size" class="block text-xs font-bold text-slate-700 mb-1">حجم خط الملزمة:</label>
+              <select id="design-font-size" class="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="sm">صغير مكثف (أوراق أقل)</option>
+                <option value="md" selected>متوسط متوازن</option>
+                <option value="lg">كبير مريح للقراءة</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label for="design-lang-mode" class="block text-xs font-bold text-slate-700 mb-1">نظام العرض اللغوي:</label>
+              <select id="design-lang-mode" class="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="bilingual">ثنائي اللغة (جنباً إلى جنب)</option>
+                <option value="ar">عربي فقط</option>
+                <option value="en">إنجليزي فقط</option>
+              </select>
+            </div>
+            <div>
+              <label for="design-density" class="block text-xs font-bold text-slate-700 mb-1">تنسيق الصفحة:</label>
+              <select id="design-density" class="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="standard">مرتب (عمود واحد مريح)</option>
+                <option value="compact">مكثف (عمودين للفاينل)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label for="design-card-style" class="block text-xs font-bold text-slate-700 mb-1">شكل بطاقات الفقرات:</label>
+              <select id="design-card-style" class="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="tinted">ملون ناعم (ملفت للنظر)</option>
+                <option value="bordered">إطار أكاديمي نظيف</option>
+                <option value="minimal">بسيط بدون إطارات (اقتصادي بالحبر)</option>
+              </select>
+            </div>
+            <div class="flex items-end pb-1">
+              <label class="inline-flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-700">
+                <input id="toggle-show-date" type="checkbox" checked class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500" />
+                <span>إظهار التاريخ بالتذييل</span>
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Academic Bilingual Glossary Quick Helper -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-xs sm:text-sm font-bold text-slate-800 flex items-center gap-1.5">
+            <i data-lucide="book-a" class="w-4 h-4 text-blue-600"></i>
+            <span>قاموس المصطلحات الامتحانية السريع</span>
+          </h2>
+        </div>
+        <input id="glossary-search" type="text" placeholder="ابحث عن مصطلح (مثال: خلية، طاقة، قانون، cell)..." class="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs mb-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        <div id="glossary-list" class="max-h-36 overflow-y-auto space-y-1.5 text-xs"></div>
+      </div>
+    </section>
+
+    <!-- Right Panel: Live Printable Handout Preview -->
+    <section id="preview-wrapper" class="lg:col-span-7">
+      <div id="handout-sheet" class="bg-white rounded-2xl border border-slate-200 shadow-md p-5 sm:p-8 min-h-[720px] flex flex-col gap-5">
+
+        <!-- Handout Header Banner -->
+        <div id="handout-header" class="rounded-xl p-5 text-white shadow-sm" style="background: linear-gradient(to left, #1d4ed8, #3b82f6);">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs opacity-95 mb-2">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span id="view-university" class="font-bold bg-white/20 px-2.5 py-0.5 rounded-full">كلية الطب / جامعة بغداد</span>
+              <span id="view-subject" class="font-bold bg-black/15 px-2.5 py-0.5 rounded-full">Neuroanatomy</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span id="view-lecture" class="font-bold bg-white/20 px-2 py-0.5 rounded">Lec 01</span>
+              <span id="view-grade" class="font-semibold">المرحلة الثانية - الكورس الأول</span>
+            </div>
+          </div>
+          <h2 id="view-title" class="text-xl sm:text-2xl font-extrabold leading-snug mb-2">ملزمة الجهاز العصبي المركزي</h2>
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs opacity-90 border-t border-white/20 pt-2.5 mt-2">
+            <span id="view-author">إعداد: الطالب الجامعي</span>
+            <span id="view-count-badge" class="font-bold">0 فقرات مركزة</span>
+          </div>
+        </div>
+
+        <!-- Sections Container -->
+        <div id="sections-container" class="grid grid-cols-1 gap-4">
+          <!-- Rendered dynamically -->
+        </div>
+
+        <!-- Empty State -->
+        <div id="empty-state" class="hidden flex-1 flex flex-col items-center justify-center text-center py-14 text-slate-400">
+          <i data-lucide="file-plus-2" class="w-12 h-12 mb-3 opacity-60"></i>
+          <p class="text-sm font-bold text-slate-600">الملزمة فارغة حالياً</p>
+          <p class="text-xs mt-1 max-w-xs">الصق نصاً في أداة التلخيص أو أضف فقرة جديدة من القائمة لبناء ملزمتك المرتبة.</p>
+        </div>
+
+        <!-- Footer -->
+        <div class="mt-auto pt-4 border-t border-slate-200/80 flex items-center justify-between text-[11px] opacity-65">
+          <span id="view-footer">صُممت للتركيز والدرجة الكاملة — ملزمتي الجامعية</span>
+          <span id="view-date"></span>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // ---------- Built-in University Academic Bilingual Dictionary ----------
+    const ACADEMIC_GLOSSARY = [
+      { ar: 'الجهاز العصبي المركزي', en: 'Central Nervous System (CNS)' },
+      { ar: 'الخلية العصبية (العصبون)', en: 'Neuron' },
+      { ar: 'التشابك العصبي', en: 'Synapse' },
+      { ar: 'التعقيد الزمني', en: 'Time Complexity (Big-O)' },
+      { ar: 'الخوارزمية', en: 'Algorithm' },
+      { ar: 'المكدس / الطابور', en: 'Stack / Queue' },
+      { ar: 'الديناميكا الحرارية', en: 'Thermodynamics' },
+      { ar: 'الإنتروبي (العشوائية)', en: 'Entropy' },
+      { ar: 'الفرضية', en: 'Hypothesis' },
+      { ar: 'المرجع / المصدر', en: 'Reference' },
+      { ar: 'التعريف', en: 'Definition' },
+      { ar: 'التعليل / السبب', en: 'Justification / Cause' },
+      { ar: 'المقارنة', en: 'Comparison' },
+      { ar: 'الاستنتاج', en: 'Conclusion' },
+      { ar: 'ملاحظة امتحان الفاينل', en: 'Final Exam Note' }
+    ];
+
+    // ---------- University Preset Handout Templates ----------
+    const PRESETS = {
+      medicine: {
+        meta: {
+          university: 'كلية الطب البشري',
+          subject: 'Neuroanatomy | التشريح العصبي',
+          lecture: 'Lec 01',
+          grade: 'المرحلة الثانية - الكورس الأول',
+          title: 'الخلاصة المركزة: الجهاز العصبي المركزي (CNS)',
+          author: 'إعداد: طالب كلية الطب',
+          footer: 'ملخصات المرحلة الثانية — بالتوفيق بالفاينل'
+        },
+        sections: [
+          {
+            id: 'm1',
+            type: 'definition',
+            titleAr: 'مكونات الجهاز العصبي المركزي',
+            titleEn: 'Central Nervous System (CNS)',
+            bodyAr: 'يتكون من الدماغ (Brain) والحبل الشوكي (Spinal Cord) المحميين بالسحايا والسائل الدماغي الشوكي.',
+            bodyEn: 'Consists of the Brain and Spinal Cord, protected by meninges and cerebrospinal fluid (CSF).',
+            mastered: true
+          },
+          {
+            id: 'm2',
+            type: 'qa',
+            titleAr: 'سؤال فاينل متكرر: وظيفة المخيخ (Cerebellum)',
+            titleEn: 'High-Yield Q: Function of Cerebellum',
+            bodyAr: 'تنسيق الحركات الإرادية، حفظ التوازن، وتنظيم توتر العضلات (لا يبدأ الحركة بل ينظمها).',
+            bodyEn: 'Coordinates voluntary movements, maintains posture/balance, and regulates muscle tone.',
+            mastered: false
+          },
+          {
+            id: 'm3',
+            type: 'comparison',
+            titleAr: 'مقارنة: المادة الرمادية مقابل البيضاء',
+            titleEn: 'Gray Matter vs. White Matter',
+            bodyAr: 'الرمادية: أجسام الخلايا العصبية (Somas) مسؤولة عن المعالجة.\nالبيضاء: محاور مغلفة بالميالين (Myelinated Axons) للنقل السريع.',
+            bodyEn: 'Gray Matter: Contains neuronal cell bodies (processing).\nWhite Matter: Myelinated axons for rapid signal transmission.',
+            mastered: false
+          },
+          {
+            id: 'm4',
+            type: 'tip',
+            titleAr: 'تنبيه امتحاني (MCQ Trap)',
+            titleEn: 'MCQ Exam Trap',
+            bodyAr: 'تلف المخيخ يسبب ترنحاً حركياً (Ataxia) في نفس جهة الإصابة (Ipsilateral)، وليس شللاً كاملاً!',
+            bodyEn: 'Cerebellar lesions cause Ipsilateral Ataxia (loss of coordination), NOT paralysis!',
+            mastered: false
+          }
+        ]
+      },
+      cs: {
+        meta: {
+          university: 'كلية علوم الحاسوب وتكنولوجيا المعلومات',
+          subject: 'Algorithms & Data Structures',
+          lecture: 'Lec 03',
+          grade: 'المرحلة الثالثة - الكورس الأول',
+          title: 'ملخص تحليل الخوارزميات والتعقيد الزمني (Big-O)',
+          author: 'إعداد: طالب علوم الحاسوب',
+          footer: 'ملخصات علوم الحاسوب — الدرجة الكاملة'
+        },
+        sections: [
+          {
+            id: 'c1',
+            type: 'definition',
+            titleAr: 'تدوين Big-O (الحد الأعلى)',
+            titleEn: 'Big-O Notation (Upper Bound)',
+            bodyAr: 'يقيس أسوأ حالة (Worst-case) لنمو وقت التنفيذ أو الذاكرة مع زيادة حجم المدخلات (n).',
+            bodyEn: 'Describes the worst-case upper bound of time or space complexity as input size (n) grows.',
+            mastered: true
+          },
+          {
+            id: 'c2',
+            type: 'comparison',
+            titleAr: 'مقارنة خوارزميات البحث والترتيب',
+            titleEn: 'Search & Sort Complexity',
+            bodyAr: 'Binary Search: O(log n) — يشترط مصفوفة مرتبة.\nMerge Sort: O(n log n) — ثابت في كل الحالات.\nBubble Sort: O(n²) — بطيء للبيانات الكبيرة.',
+            bodyEn: 'Binary Search: O(log n) — requires sorted array.\nMerge Sort: O(n log n) — guaranteed worst-case.\nBubble Sort: O(n²) — inefficient for large n.',
+            mastered: false
+          },
+          {
+            id: 'c3',
+            type: 'tip',
+            titleAr: 'قاعدة حساب الـ Big-O بالامتحان',
+            titleEn: 'Exam Calculation Rule',
+            bodyAr: 'احذف الثوابت دائماً (مثل 2n تصبح n) واحتفظ بالحد الأعلى فقط (n² + n تصبح O(n²)).',
+            bodyEn: 'Always drop constants (2n → n) and keep only the dominant term (n² + n → O(n²)).',
+            mastered: false
+          }
+        ]
+      },
+      engineering: {
+        meta: {
+          university: 'كلية الهندسة',
+          subject: 'Thermodynamics | الديناميكا الحرارية',
+          lecture: 'Lec 02',
+          grade: 'المرحلة الأولى - الكورس الثاني',
+          title: 'الخلاصة المكثفة: قوانين الثرموداينمك',
+          author: 'إعداد: طالب الهندسة',
+          footer: 'ملزمة الهندسة — جاهزة للامتحان'
+        },
+        sections: [
+          {
+            id: 'e1',
+            type: 'formula',
+            titleAr: 'القانون الأول للديناميكا الحرارية',
+            titleEn: 'First Law (Energy Conservation)',
+            bodyAr: 'التغير في الطاقة الداخلية يساوي الحرارة المضافة مطروحاً منها الشغل المبذول: ΔU = Q - W',
+            bodyEn: 'Change in internal energy equals heat added minus work done by the system: ΔU = Q - W',
+            mastered: false
+          },
+          {
+            id: 'e2',
+            type: 'summary',
+            titleAr: 'العمليات الحرارية الخاصة',
+            titleEn: 'Special Thermodynamic Processes',
+            bodyAr: 'Isobaric: ضغط ثابت (P = const)\nIsochoric: حجم ثابت (W = 0)\nIsothermal: حرارة ثابتة (ΔU = 0 للغاز المثالي)\nAdiabatic: لا يوجد انتقال حرارة (Q = 0)',
+            bodyEn: 'Isobaric: Constant P | Isochoric: Constant V (W=0) | Isothermal: Constant T (ΔU=0) | Adiabatic: Q=0.',
+            mastered: false
+          }
+        ]
+      },
+      blank: {
+        meta: {
+          university: 'اسم الكلية / القسم',
+          subject: 'اسم المادة الجامعية',
+          lecture: 'Lec 01',
+          grade: 'المرحلة الدراسية - الكورس',
+          title: 'عنوان المحاضرة / الملزمة',
+          author: 'إعداد: الطالب',
+          footer: 'ملزمتي الجامعية'
+        },
+        sections: []
+      }
+    };
+
+    const THEME_PRESETS = {
+      blue:    { primary: '#1d4ed8', secondary: '#3b82f6' },
+      emerald: { primary: '#047857', secondary: '#10b981' },
+      violet:  { primary: '#6d28d9', secondary: '#8b5cf6' },
+      rose:    { primary: '#be123c', secondary: '#f43f5e' },
+      slate:   { primary: '#1e293b', secondary: '#475569' }
+    };
+
+    const TYPE_META = {
+      definition: { label: '📌 تعريف أساسي', cardBg: 'bg-sky-50/50 border-sky-200', pill: 'bg-sky-100 text-sky-800' },
+      summary:    { label: '⚡ زبدة الموضوع', cardBg: 'bg-indigo-50/50 border-indigo-200', pill: 'bg-indigo-100 text-indigo-800' },
+      qa:         { label: '❓ سؤال وجواب', cardBg: 'bg-amber-50/50 border-amber-200', pill: 'bg-amber-100 text-amber-800' },
+      formula:    { label: '📐 قانون / قاعدة', cardBg: 'bg-emerald-50/50 border-emerald-200', pill: 'bg-emerald-100 text-emerald-800' },
+      tip:        { label: '💡 تنبيه امتحاني', cardBg: 'bg-rose-50/60 border-rose-200', pill: 'bg-rose-100 text-rose-800' },
+      comparison: { label: '🔄 مقارنة', cardBg: 'bg-purple-50/50 border-purple-200', pill: 'bg-purple-100 text-purple-800' }
+    };
+
+    // ---------- App State ----------
+    let state = {
+      meta: { ...PRESETS.medicine.meta },
+      sections: JSON.parse(JSON.stringify(PRESETS.medicine.sections)),
+      theme: 'blue',
+      colors: {
+        primary: '#1d4ed8',
+        secondary: '#3b82f6',
+        paper: '#ffffff',
+        text: '#0f172a'
+      },
+      fontFamily: 'Cairo',
+      fontSize: 'md',
+      cardStyle: 'tinted',
+      showDate: true,
+      langMode: 'bilingual',
+      density: 'standard',
+      recallMode: false,
+      lastTranslation: null
+    };
+
+    // Load saved state safely
+    try {
+      const saved = localStorage.getItem('malzama_studio_state_v2');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && parsed.meta && Array.isArray(parsed.sections)) {
+          state = {
+            ...state,
+            ...parsed,
+            colors: { ...state.colors, ...(parsed.colors || {}) },
+            recallMode: false,
+            lastTranslation: null
+          };
+        }
+      }
+    } catch (e) { /* ignore storage errors in restricted contexts */ }
+
+    function saveState() {
+      try {
+        localStorage.setItem('malzama_studio_state_v2', JSON.stringify({
+          meta: state.meta,
+          sections: state.sections,
+          theme: state.theme,
+          colors: state.colors,
+          fontFamily: state.fontFamily,
+          fontSize: state.fontSize,
+          cardStyle: state.cardStyle,
+          showDate: state.showDate,
+          langMode: state.langMode,
+          density: state.density
+        }));
+      } catch (e) { /* ignore */ }
+    }
+
+    // ---------- Toast Helper ----------
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const colors = type === 'success'
+        ? 'bg-emerald-700 text-white'
+        : type === 'warn'
+        ? 'bg-amber-600 text-white'
+        : 'bg-slate-800 text-white';
+      el.className = `${colors} text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-xl shadow-lg transition-opacity duration-300 pointer-events-auto`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 2600);
+    }
+
+    // ---------- Smart Extractive Summarizer & Condenser ----------
+    function detectArabicRatio(text) {
+      const arChars = (text.match(/[\u0600-\u06FF]/g) || []).length;
+      const enChars = (text.match(/[a-zA-Z]/g) || []).length;
+      return arChars >= enChars ? 'ar' : 'en';
+    }
+
+    function summarizeText(raw, level) {
+      const clean = raw.replace(/\r/g, '').trim();
+      if (!clean) return [];
+      const sentences = clean
+        .split(/(?<=[.!؟\n])\s+/)
+        .map(s => s.trim())
+        .filter(s => s.length > 8);
+
+      if (sentences.length === 0) return [clean];
+
+      const cues = [
+        'تعريف', 'يُعرف', 'تعرف', 'بسبب', 'لأن', 'لذلك', 'نتيجة', 'أهمية', 'أنواع', 'شروط', 'قانون', 'معادلة', 'الفرق', 'مهم', 'أساس',
+        'defined', 'because', 'therefore', 'important', 'types', 'law', 'formula', 'difference', 'key', 'main', 'cause', 'result'
+      ];
+
+      const scored = sentences.map((s, idx) => {
+        let score = 0;
+        if (idx === 0) score += 2;
+        cues.forEach(c => { if (s.toLowerCase().includes(c)) score += 3; });
+        if (s.length >= 25 && s.length <= 160) score += 1.5;
+        return { s, idx, score };
+      });
+
+      const targetCount = level === 'ultra'
+        ? Math.max(1, Math.min(3, Math.ceil(sentences.length * 0.35)))
+        : Math.max(2, Math.min(5, Math.ceil(sentences.length * 0.6)));
+
+      const selected = scored
+        .sort((a, b) => b.score - a.score)
+        .slice(0, targetCount)
+        .sort((a, b) => a.idx - b.idx)
+        .map(item => item.s);
+
+      return selected;
+    }
+
+    // ---------- Bilingual Translator (Live API with Built-in Academic Fallback) ----------
+    function fallbackGlossaryTranslate(text, targetLang) {
+      let out = text;
+      ACADEMIC_GLOSSARY.forEach(pair => {
+        if (targetLang === 'en') {
+          const arBase = pair.ar.split('(')[0].trim();
+          if (arBase && out.includes(arBase)) {
+            out = out.replaceAll(arBase, pair.en);
+          }
+        } else {
+          const enBase = pair.en.split('(')[0].trim();
+          const regex = new RegExp(`\\b${enBase}\\b`, 'gi');
+          out = out.replace(regex, pair.ar);
+        }
+      });
+      return out === text
+        ? (targetLang === 'en'
+            ? `[English Summary Ready to Edit]: ${text}`
+            : `[ملخص عربي جاهز للتعديل]: ${text}`)
+        : out;
+    }
+
+    async function translateBilingual(text, dirSetting) {
+      const detected = detectArabicRatio(text);
+      let sourceLang = detected;
+      let targetLang = detected === 'ar' ? 'en' : 'ar';
+
+      if (dirSetting === 'en-ar') { sourceLang = 'en'; targetLang = 'ar'; }
+      if (dirSetting === 'ar-en') { sourceLang = 'ar'; targetLang = 'en'; }
+
+      const trimmed = text.slice(0, 480);
+      try {
+        const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(trimmed)}&langpair=${sourceLang}|${targetLang}`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('Network error');
+        const data = await res.json();
+        const translated = data?.responseData?.translatedText;
+        if (translated && typeof translated === 'string' && !translated.includes('MYMEMORY WARNING')) {
+          return { sourceLang, targetLang, translated };
+        }
+        throw new Error('Fallback');
+      } catch (err) {
+        return {
+          sourceLang,
+          targetLang,
+          translated: fallbackGlossaryTranslate(trimmed, targetLang),
+          usedFallback: true
+        };
+      }
+    }
+
+    // ---------- Render Functions ----------
+    function syncDesignInputs() {
+      document.getElementById('meta-university').value = state.meta.university || '';
+      document.getElementById('meta-subject').value = state.meta.subject || '';
+      document.getElementById('meta-lecture').value = state.meta.lecture || '';
+      document.getElementById('meta-grade').value = state.meta.grade || '';
+      document.getElementById('meta-title').value = state.meta.title || '';
+      document.getElementById('meta-author').value = state.meta.author || '';
+      document.getElementById('meta-footer').value = state.meta.footer || '';
+      document.getElementById('color-primary').value = state.colors.primary;
+      document.getElementById('color-secondary').value = state.colors.secondary;
+      document.getElementById('color-paper').value = state.colors.paper;
+      document.getElementById('color-text').value = state.colors.text;
+      document.getElementById('design-font').value = state.fontFamily;
+      document.getElementById('design-font-size').value = state.fontSize;
+      document.getElementById('design-card-style').value = state.cardStyle;
+      document.getElementById('toggle-show-date').checked = state.showDate;
+      document.getElementById('design-lang-mode').value = state.langMode;
+      document.getElementById('design-density').value = state.density;
+
+      document.querySelectorAll('.theme-swatch').forEach(btn => {
+        const active = btn.dataset.theme === state.theme;
+        btn.classList.toggle('ring-2', active);
+        btn.classList.toggle('ring-offset-1', active);
+        btn.classList.toggle('ring-blue-600', active);
+      });
+    }
+
+    function renderGlossary(filter = '') {
+      const list = document.getElementById('glossary-list');
+      const q = filter.trim().toLowerCase();
+      const filtered = ACADEMIC_GLOSSARY.filter(item =>
+        item.ar.toLowerCase().includes(q) || item.en.toLowerCase().includes(q)
+      );
+      list.innerHTML = filtered.map(item => `
+        <div class="flex items-center justify-between bg-slate-50 hover:bg-slate-100 rounded-lg px-2.5 py-1.5 border border-slate-100">
+          <span class="font-semibold text-slate-800">${escapeHtml(item.ar)}</span>
+          <span class="ltr-text font-medium text-blue-700">${escapeHtml(item.en)}</span>
+        </div>
+      `).join('') || '<p class="text-slate-400 text-center py-2">لا توجد نتائج مطابقة</p>';
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatLines(text) {
+      const lines = String(text || '').split('\n').map(l => l.trim()).filter(Boolean);
+      if (lines.length <= 1) return `<p class="leading-relaxed">${escapeHtml(lines[0] || '')}</p>`;
+      return `<ul class="space-y-1 list-disc list-inside leading-relaxed">${lines.map(l => `<li>${escapeHtml(l)}</li>`).join('')}</ul>`;
+    }
+
+    function renderReadiness() {
+      const total = state.sections.length;
+      const mastered = state.sections.filter(s => s.mastered).length;
+      const pct = total === 0 ? 0 : Math.round((mastered / total) * 100);
+      document.getElementById('readiness-percent').textContent = `${pct}%`;
+      document.getElementById('readiness-bar').style.width = `${pct}%`;
+
+      const hint = document.getElementById('readiness-hint');
+      if (total === 0) {
+        hint.textContent = 'أضف فقرات لبدء تتبع جاهزيتك للامتحان.';
+      } else if (pct === 100) {
+        hint.textContent = 'ممتاز! أتقنت جميع فقرات الملزمة وأنت جاهز للدرجة الكاملة.';
+      } else {
+        hint.textContent = `أتقنت ${mastered} من أصل ${total} فقرات — اضغط ✓ على الفقرات المحفوظة.`;
+      }
+    }
+
+    function renderHandout() {
+      const sheet = document.getElementById('handout-sheet');
+      sheet.style.backgroundColor = state.colors.paper;
+      sheet.style.color = state.colors.text;
+      sheet.style.fontFamily = `'${state.fontFamily}', 'Inter', sans-serif`;
+
+      const header = document.getElementById('handout-header');
+      header.className = 'rounded-xl p-5 text-white shadow-sm';
+      header.style.background = `linear-gradient(to left, ${state.colors.primary}, ${state.colors.secondary})`;
+
+      const uniEl = document.getElementById('view-university');
+      uniEl.textContent = state.meta.university || '';
+      uniEl.classList.toggle('hidden', !state.meta.university);
+
+      const lecEl = document.getElementById('view-lecture');
+      lecEl.textContent = state.meta.lecture || '';
+      lecEl.classList.toggle('hidden', !state.meta.lecture);
+
+      document.getElementById('view-subject').textContent = state.meta.subject || 'المادة الدراسية';
+      document.getElementById('view-grade').textContent = state.meta.grade || '';
+      document.getElementById('view-title').textContent = state.meta.title || 'ملزمة بدون عنوان';
+      document.getElementById('view-author').textContent = state.meta.author || '';
+      document.getElementById('view-footer').textContent = state.meta.footer || 'ملزمتي الجامعية';
+      document.getElementById('view-count-badge').textContent = `${state.sections.length} فقرات مركزة`;
+      const dateEl = document.getElementById('view-date');
+      dateEl.textContent = state.showDate
+        ? new Date().toLocaleDateString('ar-IQ', { year: 'numeric', month: 'short', day: 'numeric' })
+        : '';
+
+      const container = document.getElementById('sections-container');
+      const empty = document.getElementById('empty-state');
+
+      container.className = state.density === 'compact'
+        ? 'grid grid-cols-1 md:grid-cols-2 gap-3.5'
+        : 'grid grid-cols-1 gap-4';
+
+      if (state.sections.length === 0) {
+        container.innerHTML = '';
+        empty.classList.remove('hidden');
+        renderReadiness();
+        return;
+      }
+      empty.classList.add('hidden');
+
+      container.innerHTML = state.sections.map((sec, idx) => {
+        const meta = TYPE_META[sec.type] || TYPE_META.summary;
+        const showAr = state.langMode === 'bilingual' || state.langMode === 'ar';
+        const showEn = state.langMode === 'bilingual' || state.langMode === 'en';
+        const hasBoth = showAr && showEn && (sec.bodyEn || sec.titleEn);
+        const answerBlurClass = state.recallMode ? 'blur-answer' : '';
+
+        const cardClass = state.cardStyle === 'tinted'
+          ? `rounded-xl border ${meta.cardBg} p-4`
+          : state.cardStyle === 'bordered'
+          ? 'rounded-xl border border-slate-300 bg-white/70 p-4'
+          : 'border-b border-slate-200 pb-3.5 pt-1 px-1';
+        const titleSize = state.fontSize === 'sm' ? 'text-xs sm:text-sm' : state.fontSize === 'lg' ? 'text-base sm:text-lg' : 'text-sm sm:text-base';
+        const bodySize = state.fontSize === 'sm' ? 'text-[11px] sm:text-xs' : state.fontSize === 'lg' ? 'text-sm sm:text-base' : 'text-xs sm:text-sm';
+
+        return `
+          <article data-id="${escapeHtml(sec.id)}" class="handout-card ${cardClass} transition relative group">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-extrabold px-2.5 py-0.5 rounded-full ${meta.pill}">${meta.label}</span>
+                <span class="text-[11px] font-bold opacity-50">#${idx + 1}</span>
+              </div>
+              <div class="flex items-center gap-1 no-print">
+                <button type="button" data-action="master" data-id="${escapeHtml(sec.id)}" title="تم الحفظ والإتقان" class="p-1.5 rounded-lg border text-xs font-bold transition ${sec.mastered ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-500 border-slate-200 hover:text-emerald-600'}">
+                  ✓
+                </button>
+                <button type="button" data-action="up" data-id="${escapeHtml(sec.id)}" title="نقل للأعلى" class="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-slate-900 text-xs">↑</button>
+                <button type="button" data-action="down" data-id="${escapeHtml(sec.id)}" title="نقل للأسفل" class="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-slate-900 text-xs">↓</button>
+                <button type="button" data-action="delete" data-id="${escapeHtml(sec.id)}" title="حذف الفقرة" class="p-1.5 rounded-lg bg-white border border-slate-200 text-rose-500 hover:bg-rose-50 text-xs">✕</button>
+              </div>
+            </div>
+
+            <div class="grid ${hasBoth && state.density !== 'compact' ? 'grid-cols-1 md:grid-cols-2 gap-4' : 'grid-cols-1 gap-3'}">
+              ${showAr ? `
+                <div class="rtl-text ${hasBoth && state.density !== 'compact' ? 'md:border-l md:border-slate-200/80 md:pl-4' : ''}" style="font-family: '${state.fontFamily}', sans-serif;">
+                  ${sec.titleAr ? `<h3 class="${titleSize} font-extrabold mb-1.5">${escapeHtml(sec.titleAr)}</h3>` : ''}
+                  <div class="${bodySize} opacity-90 ${answerBlurClass}" onclick="this.classList.toggle('revealed')">
+                    ${formatLines(sec.bodyAr)}
+                  </div>
+                </div>
+              ` : ''}
+
+              ${showEn && (sec.titleEn || sec.bodyEn) ? `
+                <div class="ltr-text">
+                  ${sec.titleEn ? `<h3 class="${titleSize} font-bold mb-1.5">${escapeHtml(sec.titleEn)}</h3>` : ''}
+                  <div class="${bodySize} opacity-90 ${answerBlurClass}" onclick="this.classList.toggle('revealed')">
+                    ${formatLines(sec.bodyEn)}
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      renderReadiness();
+      saveState();
+    }
+
+    // ---------- Event Listeners ----------
+    // Studio Tabs
+    document.querySelectorAll('.studio-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        const target = tab.dataset.tab;
+        document.querySelectorAll('.studio-tab').forEach(t => {
+          const active = t.dataset.tab === target;
+          t.classList.toggle('border-blue-600', active);
+          t.classList.toggle('text-blue-600', active);
+          t.classList.toggle('bg-white', active);
+          t.classList.toggle('border-transparent', !active);
+          t.classList.toggle('text-slate-600', !active);
+        });
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+        document.getElementById(`panel-${target}`).classList.remove('hidden');
+      });
+    });
+
+    // Mobile View Switcher
+    const editorPanel = document.getElementById('editor-panel');
+    const previewWrapper = document.getElementById('preview-wrapper');
+    const tabMobileEditor = document.getElementById('tab-mobile-editor');
+    const tabMobilePreview = document.getElementById('tab-mobile-preview');
+
+    tabMobileEditor.addEventListener('click', () => {
+      editorPanel.classList.remove('hidden');
+      previewWrapper.classList.add('hidden', 'lg:block');
+      tabMobileEditor.className = 'flex-1 py-2 text-sm font-bold rounded-lg bg-blue-600 text-white transition';
+      tabMobilePreview.className = 'flex-1 py-2 text-sm font-bold rounded-lg bg-slate-100 text-slate-700 transition';
+    });
+
+    tabMobilePreview.addEventListener('click', () => {
+      editorPanel.classList.add('hidden', 'lg:flex');
+      previewWrapper.classList.remove('hidden');
+      tabMobilePreview.className = 'flex-1 py-2 text-sm font-bold rounded-lg bg-blue-600 text-white transition';
+      tabMobileEditor.className = 'flex-1 py-2 text-sm font-bold rounded-lg bg-slate-100 text-slate-700 transition';
+    });
+
+    // Preset Selector
+    document.getElementById('preset-select').addEventListener('change', (e) => {
+      const key = e.target.value;
+      if (!key || !PRESETS[key]) return;
+      state.meta = { ...PRESETS[key].meta };
+      state.sections = JSON.parse(JSON.stringify(PRESETS[key].sections));
+      syncDesignInputs();
+      renderHandout();
+      showToast('تم تحميل نموذج الملزمة بنجاح', 'success');
+      e.target.value = '';
+    });
+
+    // Recall Mode Toggle
+    document.getElementById('btn-recall-mode').addEventListener('click', (e) => {
+      state.recallMode = !state.recallMode;
+      const btn = e.currentTarget;
+      if (state.recallMode) {
+        btn.classList.replace('bg-amber-50', 'bg-amber-600');
+        btn.classList.replace('text-amber-800', 'text-white');
+        showToast('وضع التسميع مفعّل: اضغط على أي إجابة لإظهارها', 'info');
+      } else {
+        btn.classList.replace('bg-amber-600', 'bg-amber-50');
+        btn.classList.replace('text-white', 'text-amber-800');
+      }
+      renderHandout();
+    });
+
+    // Print / Export PDF
+    document.getElementById('btn-print').addEventListener('click', () => {
+      window.print();
+    });
+
+    // Export Markdown / Text
+    document.getElementById('btn-export-md').addEventListener('click', () => {
+      const lines = [
+        `# ${state.meta.title}`,
+        `**المادة:** ${state.meta.subject} | **المرحلة:** ${state.meta.grade}`,
+        `**إعداد:** ${state.meta.author}`,
+        '',
+        ...state.sections.map((s, i) => [
+          `## ${i + 1}. ${s.titleAr || s.titleEn}`,
+          s.bodyAr ? `**عربي:**\n${s.bodyAr}` : '',
+          s.bodyEn ? `**English:**\n${s.bodyEn}` : '',
+          ''
+        ].join('\n'))
+      ].join('\n');
+
+      const blob = new Blob([lines], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${(state.meta.title || 'malzama').replace(/\s+/g, '_')}.md`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('تم تنزيل الملزمة كملف نصي مرتب', 'success');
+    });
+
+    // Smart Summarize & Translate Button
+    document.getElementById('btn-smart-summarize').addEventListener('click', async () => {
+      const raw = document.getElementById('raw-input').value.trim();
+      if (!raw) {
+        showToast('يرجى لصق نص المحاضرة أو الكتاب أولاً', 'warn');
+        return;
+      }
+      const level = document.getElementById('summary-level').value;
+      const dir = document.getElementById('translate-dir').value;
+      const btn = document.getElementById('btn-smart-summarize');
+      btn.disabled = true;
+      btn.classList.add('opacity-70');
+
+      const points = summarizeText(raw, level);
+      const joined = points.join('\n');
+      const { sourceLang, translated } = await translateBilingual(joined, dir);
+
+      const isArSource = sourceLang === 'ar';
+      const newSec = {
+        id: 'sec_' + Date.now(),
+        type: level === 'qa' ? 'qa' : 'summary',
+        titleAr: level === 'qa' ? 'سؤال وجواب ملخص' : 'ملخص مركز للنص',
+        titleEn: level === 'qa' ? 'Condensed Exam Q&A' : 'High-Yield Summary',
+        bodyAr: isArSource ? joined : translated,
+        bodyEn: isArSource ? translated : joined,
+        mastered: false
+      };
+
+      state.sections.push(newSec);
+      renderHandout();
+      btn.disabled = false;
+      btn.classList.remove('opacity-70');
+      showToast('تم تلخيص النص وترجمته وإضافته للملزمة', 'success');
+    });
+
+    // Translate Only Preview
+    document.getElementById('btn-translate-only').addEventListener('click', async () => {
+      const raw = document.getElementById('raw-input').value.trim();
+      if (!raw) {
+        showToast('اكتب أو الصق نصاً للترجمة أولاً', 'warn');
+        return;
+      }
+      const dir = document.getElementById('translate-dir').value;
+      const points = summarizeText(raw, document.getElementById('summary-level').value);
+      const joined = points.join('\n');
+      const result = await translateBilingual(joined, dir);
+
+      state.lastTranslation = { original: joined, ...result };
+      const box = document.getElementById('translation-preview-box');
+      const out = document.getElementById('translation-output-text');
+      out.textContent = result.translated;
+      out.className = `text-xs text-slate-700 leading-relaxed ${result.targetLang === 'en' ? 'ltr-text' : 'rtl-text'}`;
+      box.classList.remove('hidden');
+    });
+
+    document.getElementById('btn-insert-translated').addEventListener('click', () => {
+      if (!state.lastTranslation) return;
+      const isArSource = state.lastTranslation.sourceLang === 'ar';
+      state.sections.push({
+        id: 'sec_' + Date.now(),
+        type: 'definition',
+        titleAr: 'فقرة مترجمة ومنقحة',
+        titleEn: 'Bilingual Study Note',
+        bodyAr: isArSource ? state.lastTranslation.original : state.lastTranslation.translated,
+        bodyEn: isArSource ? state.lastTranslation.translated : state.lastTranslation.original,
+        mastered: false
+      });
+      renderHandout();
+      showToast('تمت إضافة الفقرة المترجمة إلى الملزمة', 'success');
+    });
+
+    // Manual Section Builder
+    document.getElementById('btn-add-section').addEventListener('click', () => {
+      const type = document.getElementById('sec-type').value;
+      const titleAr = document.getElementById('sec-title-ar').value.trim();
+      const titleEn = document.getElementById('sec-title-en').value.trim();
+      const bodyAr = document.getElementById('sec-body-ar').value.trim();
+      const bodyEn = document.getElementById('sec-body-en').value.trim();
+
+      if (!bodyAr && !bodyEn) {
+        showToast('اكتب محتوى الفقرة بالعربي أو الإنجليزي على الأقل', 'warn');
+        return;
+      }
+
+      state.sections.push({
+        id: 'sec_' + Date.now(),
+        type,
+        titleAr,
+        titleEn,
+        bodyAr,
+        bodyEn,
+        mastered: false
+      });
+
+      document.getElementById('sec-title-ar').value = '';
+      document.getElementById('sec-title-en').value = '';
+      document.getElementById('sec-body-ar').value = '';
+      document.getElementById('sec-body-en').value = '';
+      renderHandout();
+      showToast('تمت إضافة الفقرة بنجاح', 'success');
+    });
+
+    // Metadata & Design Listeners
+    ['meta-university', 'meta-subject', 'meta-lecture', 'meta-grade', 'meta-title', 'meta-author', 'meta-footer'].forEach(id => {
+      document.getElementById(id).addEventListener('input', (e) => {
+        const key = id.replace('meta-', '');
+        state.meta[key] = e.target.value;
+        renderHandout();
+      });
+    });
+
+    ['primary', 'secondary', 'paper', 'text'].forEach(key => {
+      document.getElementById(`color-${key}`).addEventListener('input', (e) => {
+        state.colors[key] = e.target.value;
+        if (key === 'primary' || key === 'secondary') state.theme = 'custom';
+        syncDesignInputs();
+        renderHandout();
+      });
+    });
+
+    document.getElementById('design-font').addEventListener('change', (e) => {
+      state.fontFamily = e.target.value;
+      renderHandout();
+    });
+
+    document.getElementById('design-font-size').addEventListener('change', (e) => {
+      state.fontSize = e.target.value;
+      renderHandout();
+    });
+
+    document.getElementById('design-card-style').addEventListener('change', (e) => {
+      state.cardStyle = e.target.value;
+      renderHandout();
+    });
+
+    document.getElementById('toggle-show-date').addEventListener('change', (e) => {
+      state.showDate = e.target.checked;
+      renderHandout();
+    });
+
+    document.getElementById('design-lang-mode').addEventListener('change', (e) => {
+      state.langMode = e.target.value;
+      renderHandout();
+    });
+
+    document.getElementById('design-density').addEventListener('change', (e) => {
+      state.density = e.target.value;
+      renderHandout();
+    });
+
+    document.querySelectorAll('.theme-swatch').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const t = btn.dataset.theme;
+        state.theme = t;
+        if (THEME_PRESETS[t]) {
+          state.colors.primary = THEME_PRESETS[t].primary;
+          state.colors.secondary = THEME_PRESETS[t].secondary;
+        }
+        syncDesignInputs();
+        renderHandout();
+      });
+    });
+
+    // Section Actions (Delegation)
+    document.getElementById('sections-container').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn) return;
+      const action = btn.dataset.action;
+      const id = btn.dataset.id;
+      const idx = state.sections.findIndex(s => s.id === id);
+      if (idx === -1) return;
+
+      if (action === 'master') {
+        state.sections[idx].mastered = !state.sections[idx].mastered;
+      } else if (action === 'delete') {
+        state.sections.splice(idx, 1);
+        showToast('تم حذف الفقرة', 'info');
+      } else if (action === 'up' && idx > 0) {
+        [state.sections[idx - 1], state.sections[idx]] = [state.sections[idx], state.sections[idx - 1]];
+      } else if (action === 'down' && idx < state.sections.length - 1) {
+        [state.sections[idx + 1], state.sections[idx]] = [state.sections[idx], state.sections[idx + 1]];
+      }
+      renderHandout();
+    });
+
+    // Glossary Search
+    document.getElementById('glossary-search').addEventListener('input', (e) => {
+      renderGlossary(e.target.value);
+    });
+
+    // Initial Boot
+    window.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) {
+        lucide.createIcons();
+      }
+      syncDesignInputs();
+      renderGlossary();
+      renderHandout();
+    });
+  </script>
+</body>
+</html>
