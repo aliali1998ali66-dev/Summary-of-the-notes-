@@ -6,6 +6,8 @@
   <title>ملزمتي | مصمم الملازم والتلخيص والترجمة الثنائية</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=Inter:wght@400;500;600;700&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
@@ -176,9 +178,31 @@
 
         <!-- TAB 1: Smart Summarizer & Bilingual Translator -->
         <div id="panel-summarizer" class="tab-panel p-4 space-y-3.5">
+          <!-- Upload Handout Box (PDF / DOCX / TXT) -->
+          <div id="dropzone" class="rounded-xl border-2 border-dashed border-blue-300 bg-blue-50/50 hover:bg-blue-50 p-3.5 text-center transition cursor-pointer">
+            <input id="handout-file-input" type="file" accept=".pdf,.docx,.txt,.md" class="hidden" />
+            <div class="flex flex-col items-center gap-1">
+              <i data-lucide="upload-cloud" class="w-6 h-6 text-blue-600"></i>
+              <p class="text-xs sm:text-sm font-extrabold text-blue-900">ارفع ملزمتك هنا لتلخيصها وترتيبها تلقائياً</p>
+              <p class="text-[11px] text-slate-500">يدعم ملفات PDF و Word (.docx) و TXT — عربي وإنجليزي</p>
+            </div>
+            <p id="file-upload-status" class="hidden mt-2 text-xs font-bold text-blue-700"></p>
+          </div>
+
           <div>
-            <label for="raw-input" class="block text-xs font-bold text-slate-700 mb-1.5">الصق نص المحاضرة أو الكتاب (عربي أو إنجليزي):</label>
-            <textarea id="raw-input" rows="5" placeholder="مثال: تُعرف الميتوكوندريا بأنها بيوت الطاقة في الخلية لأنها المسؤولة عن إنتاج جزيئات ATP..." class="w-full rounded-xl border border-slate-200 p-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-slate-50 focus:bg-white transition"></textarea>
+            <label for="raw-input" class="block text-xs font-bold text-slate-700 mb-1.5">أو الصق نص المحاضرة هنا مباشرة:</label>
+            <textarea id="raw-input" rows="4" placeholder="مثال: تُعرف الميتوكوندريا بأنها بيوت الطاقة في الخلية لأنها المسؤولة عن إنتاج جزيئات ATP..." class="w-full rounded-xl border border-slate-200 p-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-slate-50 focus:bg-white transition"></textarea>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 px-3 py-2 rounded-lg border border-slate-200">
+            <label class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 cursor-pointer">
+              <input id="opt-smart-split" type="checkbox" checked class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500" />
+              <span>تقسيم ذكي (تعاريف + زبدة + أسئلة + قوانين)</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 cursor-pointer">
+              <input id="opt-replace-handout" type="checkbox" class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500" />
+              <span>إنشاء ملزمة جديدة</span>
+            </label>
           </div>
 
           <div class="grid grid-cols-2 gap-2.5">
@@ -1062,39 +1086,193 @@
       showToast('تم تنزيل الملزمة كملف نصي مرتب', 'success');
     });
 
+    // ---------- File Upload Extraction (PDF / DOCX / TXT) ----------
+    if (window.pdfjsLib) {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    async function extractTextFromFile(file) {
+      const ext = (file.name.split('.').pop() || '').toLowerCase();
+      const statusEl = document.getElementById('file-upload-status');
+      statusEl.classList.remove('hidden');
+
+      if (ext === 'txt' || ext === 'md') {
+        statusEl.textContent = `جاري قراءة الملف: ${file.name}...`;
+        return await file.text();
+      }
+      if (ext === 'docx') {
+        if (!window.mammoth) throw new Error('مكتبة قراءة Word غير محملة');
+        statusEl.textContent = `جاري استخراج نص Word: ${file.name}...`;
+        const arrayBuffer = await file.arrayBuffer();
+        const result = await window.mammoth.extractRawText({ arrayBuffer });
+        return result.value || '';
+      }
+      if (ext === 'pdf') {
+        if (!window.pdfjsLib) throw new Error('مكتبة قراءة PDF غير محملة');
+        const arrayBuffer = await file.arrayBuffer();
+        const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        let fullText = '';
+        const maxPages = Math.min(pdf.numPages, 40);
+        for (let p = 1; p <= maxPages; p++) {
+          statusEl.textContent = `جاري قراءة الملزمة (${p} / ${maxPages})...`;
+          const page = await pdf.getPage(p);
+          const content = await page.getTextContent();
+          const pageText = content.items.map(item => item.str).join(' ');
+          fullText += pageText + '\n';
+        }
+        return fullText;
+      }
+      throw new Error('صيغة الملف غير مدعومة');
+    }
+
+    function buildStructuredBuckets(raw, level) {
+      const clean = raw.replace(/\r/g, '').trim();
+      const sentences = clean
+        .split(/(?<=[.!؟\n])\s+/)
+        .map(x => x.trim())
+        .filter(x => x.length > 10);
+
+      if (sentences.length === 0) return [{ type: 'summary', titleAr: 'ملخص الملزمة', titleEn: 'Summary', lines: [clean] }];
+
+      const buckets = {
+        definition: { type: 'definition', titleAr: 'التعاريف والمفاهيم الأساسية', titleEn: 'Key Definitions & Concepts', lines: [] },
+        formula:    { type: 'formula',    titleAr: 'القوانين والقواعد المهمة',   titleEn: 'Formulas & Rules',         lines: [] },
+        qa:         { type: 'qa',         titleAr: 'أسئلة وأجوبة متوقعة للامتحان', titleEn: 'Expected Exam Q&A',        lines: [] },
+        tip:        { type: 'tip',        titleAr: 'تنبيهات وملاحظات ذهبية',     titleEn: 'High-Yield Exam Tips',     lines: [] },
+        summary:    { type: 'summary',    titleAr: 'الزبدة والنقاط المركزية',     titleEn: 'Core Summary Points',      lines: [] }
+      };
+
+      const maxTotal = level === 'ultra' ? 8 : 16;
+      const picked = summarizeText(raw, level).slice(0, maxTotal);
+
+      picked.forEach(line => {
+        const lower = line.toLowerCase();
+        if (/[?؟]/.test(line) || lower.includes('علل') || lower.includes('لماذا') || lower.includes('why ') || lower.includes('how ')) {
+          buckets.qa.lines.push(line);
+        } else if (/[=×÷]/.test(line) || lower.includes('قانون') || lower.includes('معادلة') || lower.includes('قاعدة') || lower.includes('formula') || lower.includes('equation') || lower.includes('law')) {
+          buckets.formula.lines.push(line);
+        } else if (lower.includes('تعريف') || lower.includes('يُعرف') || lower.includes('تعرف') || lower.includes('is defined') || lower.includes('refers to') || lower.includes('means ')) {
+          buckets.definition.lines.push(line);
+        } else if (lower.includes('ملاحظة') || lower.includes('تنبيه') || lower.includes('هام') || lower.includes('note') || lower.includes('important') || lower.includes('exception')) {
+          buckets.tip.lines.push(line);
+        } else {
+          buckets.summary.lines.push(line);
+        }
+      });
+
+      const nonEmpty = Object.values(buckets).filter(b => b.lines.length > 0);
+      return nonEmpty.length > 0 ? nonEmpty : [{ type: 'summary', titleAr: 'ملخص الملزمة', titleEn: 'Handout Summary', lines: picked }];
+    }
+
+    async function processAndInsertText(raw, filenameTitle = '') {
+      const level = document.getElementById('summary-level').value;
+      const dir = document.getElementById('translate-dir').value;
+      const smartSplit = document.getElementById('opt-smart-split').checked;
+      const replaceExisting = document.getElementById('opt-replace-handout').checked;
+
+      if (replaceExisting) {
+        state.sections = [];
+        if (filenameTitle) {
+          state.meta.title = `ملخص: ${filenameTitle.replace(/\.[^/.]+$/, '')}`;
+          syncDesignInputs();
+        }
+      }
+
+      if (smartSplit) {
+        const groups = buildStructuredBuckets(raw, level);
+        for (const g of groups) {
+          const joined = g.lines.slice(0, 6).join('\n');
+          const { sourceLang, translated } = await translateBilingual(joined, dir);
+          const isArSource = sourceLang === 'ar';
+          state.sections.push({
+            id: 'sec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+            type: level === 'qa' && g.type === 'summary' ? 'qa' : g.type,
+            titleAr: g.titleAr,
+            titleEn: g.titleEn,
+            bodyAr: isArSource ? joined : translated,
+            bodyEn: isArSource ? translated : joined,
+            mastered: false
+          });
+        }
+      } else {
+        const points = summarizeText(raw, level);
+        const joined = points.join('\n');
+        const { sourceLang, translated } = await translateBilingual(joined, dir);
+        const isArSource = sourceLang === 'ar';
+        state.sections.push({
+          id: 'sec_' + Date.now(),
+          type: level === 'qa' ? 'qa' : 'summary',
+          titleAr: level === 'qa' ? 'سؤال وجواب ملخص' : 'ملخص مركز للنص',
+          titleEn: level === 'qa' ? 'Condensed Exam Q&A' : 'High-Yield Summary',
+          bodyAr: isArSource ? joined : translated,
+          bodyEn: isArSource ? translated : joined,
+          mastered: false
+        });
+      }
+
+      renderHandout();
+    }
+
+    // Dropzone & File Input Events
+    const dropzone = document.getElementById('dropzone');
+    const fileInput = document.getElementById('handout-file-input');
+
+    dropzone.addEventListener('click', () => fileInput.click());
+    dropzone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropzone.classList.add('bg-blue-100', 'border-blue-500');
+    });
+    dropzone.addEventListener('dragleave', () => {
+      dropzone.classList.remove('bg-blue-100', 'border-blue-500');
+    });
+    dropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropzone.classList.remove('bg-blue-100', 'border-blue-500');
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+        handleUploadedHandout(e.dataTransfer.files[0]);
+      }
+    });
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) {
+        handleUploadedHandout(e.target.files[0]);
+        e.target.value = '';
+      }
+    });
+
+    async function handleUploadedHandout(file) {
+      const statusEl = document.getElementById('file-upload-status');
+      try {
+        const extracted = await extractTextFromFile(file);
+        if (!extracted || extracted.trim().length < 10) {
+          statusEl.textContent = 'لم يتم العثور على نص قابل للقراءة (تأكد أن الملف ليس صوراً ممسوحة ضوئياً).';
+          showToast('الملف لا يحتوي على نص قابل للاستخراج', 'warn');
+          return;
+        }
+        document.getElementById('raw-input').value = extracted.slice(0, 12000);
+        statusEl.textContent = `تم استخراج النص من "${file.name}" — جاري التلخيص والترتيب...`;
+        await processAndInsertText(extracted, file.name);
+        statusEl.textContent = `✓ تم تلخيص وترتيب "${file.name}" بنجاح!`;
+        showToast('تم تحويل الملزمة إلى ملخص منظم جاهز للامتحان', 'success');
+      } catch (err) {
+        statusEl.textContent = 'تعذر قراءة الملف. تأكد من الصيغة (PDF, DOCX, TXT).';
+        showToast('حدث خطأ أثناء قراءة الملف', 'warn');
+      }
+    }
+
     // Smart Summarize & Translate Button
     document.getElementById('btn-smart-summarize').addEventListener('click', async () => {
       const raw = document.getElementById('raw-input').value.trim();
       if (!raw) {
-        showToast('يرجى لصق نص المحاضرة أو الكتاب أولاً', 'warn');
+        showToast('يرجى رفع ملف ملزمة أو لصق النص أولاً', 'warn');
         return;
       }
-      const level = document.getElementById('summary-level').value;
-      const dir = document.getElementById('translate-dir').value;
       const btn = document.getElementById('btn-smart-summarize');
       btn.disabled = true;
       btn.classList.add('opacity-70');
-
-      const points = summarizeText(raw, level);
-      const joined = points.join('\n');
-      const { sourceLang, translated } = await translateBilingual(joined, dir);
-
-      const isArSource = sourceLang === 'ar';
-      const newSec = {
-        id: 'sec_' + Date.now(),
-        type: level === 'qa' ? 'qa' : 'summary',
-        titleAr: level === 'qa' ? 'سؤال وجواب ملخص' : 'ملخص مركز للنص',
-        titleEn: level === 'qa' ? 'Condensed Exam Q&A' : 'High-Yield Summary',
-        bodyAr: isArSource ? joined : translated,
-        bodyEn: isArSource ? translated : joined,
-        mastered: false
-      };
-
-      state.sections.push(newSec);
-      renderHandout();
+      await processAndInsertText(raw);
       btn.disabled = false;
       btn.classList.remove('opacity-70');
-      showToast('تم تلخيص النص وترجمته وإضافته للملزمة', 'success');
+      showToast('تم تلخيص النص وترجمته وتقسيمه بنجاح', 'success');
     });
 
     // Translate Only Preview
